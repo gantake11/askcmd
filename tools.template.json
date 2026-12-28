@@ -1,0 +1,38 @@
+{
+  "tools": [
+    {
+      "name": "rg",
+      "description": "ripgrep (高速文字列検索)"
+    },
+    {
+      "name": "fd",
+      "description": "fd-find (高速ファイル検索)",
+      "aliases": ["fdfind"]
+    },
+    {
+      "name": "fzf",
+      "description": "対話的絞り込み・ファジーファインダー"
+    },
+    {
+      "name": "bat",
+      "description": "シンタックスハイライト付きcat代替",
+      "aliases": ["batcat"]
+    },
+    {
+      "name": "jq",
+      "description": "JSONデータのパース・加工"
+    },
+    {
+      "name": "gh",
+      "description": "GitHub CLI (PR/Issue操作)"
+    },
+    {
+      "name": "eza",
+      "description": "高機能ls代替"
+    },
+    {
+      "name": "glow",
+      "description": "マークダウンレンダリング"
+    }
+  ]
+}

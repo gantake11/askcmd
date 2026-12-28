@@ -17,6 +17,9 @@ archives:
     format_overrides:
       - goos: windows
         format: zip
+    files:
+      - README.md
+      - tools.template.json
 checksum:
   name_template: 'checksums.txt'
 changelog:
