@@ -167,7 +167,7 @@ askcmd "JSONの特定キーの値を抽出してユニーク一覧にしたい"
 
 ---
 
-## ⚙️ 環境変数によるカスタマイズ
+## ⚙️ 環境変数・設定ファイルによるカスタマイズ
 
 | 環境変数 | 説明 | デフォルト値 |
 | :--- | :--- | :--- |
@@ -179,6 +179,53 @@ askcmd "JSONの特定キーの値を抽出してユニーク一覧にしたい"
 export ASKCMD_MODEL="llama3.1:8b"
 askcmd "ポート8080を使っているプロセスを調べたい"
 ```
+
+### 標準外CLIツール設定ファイル（`tools.json`）
+
+Step 1 のツール判定および Step 2 の `--help` 取得対象となる標準外CLIツール一覧は、ユーザー設定ディレクトリ配下の `tools.json` で管理されます。
+
+- **Linux**: `~/.config/askcmd/tools.json`（`$XDG_CONFIG_HOME` が設定されている場合は `$XDG_CONFIG_HOME/askcmd/tools.json`）
+- **macOS**: `~/Library/Application Support/askcmd/tools.json`
+- **Windows**: `%AppData%\askcmd\tools.json`
+
+初回実行時など設定ファイルが存在しない場合は、テンプレート（`tools.template.json`）から自動的に新規作成されます。`tools.json` を直接編集するか、`askcmd tools` サブコマンドを使って一覧表示・追加・編集・削除できます。
+
+#### コマンドによる管理:
+```bash
+# 登録済みCLIツールの一覧を表示
+askcmd tools list
+
+# CLIツールを追加
+askcmd tools add yq "YAMLデータのパース・加工"
+askcmd tools add fd "fd-find (高速ファイル検索)" --aliases fdfind
+
+# 登録済みCLIツールを編集（説明・エイリアス・名前の変更）
+askcmd tools edit yq --description "YAML/JSON/XMLプロセッサ"
+askcmd tools edit fd --aliases fdfind,fd-find
+askcmd tools edit yq --name yq-cli
+askcmd tools edit fd --aliases ""   # エイリアスをクリア
+
+# 登録済みCLIツールを削除
+askcmd tools remove yq
+```
+
+#### 設定ファイルのフォーマット例:
+```json
+{
+  "tools": [
+    {
+      "name": "rg",
+      "description": "ripgrep (高速文字列検索)"
+    },
+    {
+      "name": "fd",
+      "description": "fd-find (高速ファイル検索)",
+      "aliases": ["fdfind"]
+    }
+  ]
+}
+```
+※ `aliases` は任意項目です。Ubuntu等で実行ファイル名が異なる場合（例: `fd` → `fdfind`、`bat` → `batcat`）のフォールバック先を指定できます。
 
 ---
 
@@ -217,8 +264,9 @@ askcmd "ポート8080を使っているプロセスを調べたい"
 
 | ファイル | 概要 | 説明 |
 | :--- | :--- | :--- |
-| `main.go` | アプリケーション本体 | CLI引数の解析、Ollama APIとの通信、最適ツール判定（Step 1）、ローカルの `--help` 情報取得（Step 2）、ストリーミング生成出力（Step 3）など、ツールの全メインロジックが実装されています。 |
-| `main_test.go` | 単体テスト | `httptest` を利用したモックサーバーによるツール判定・ストリーミング処理のテストや、環境変数 `OLLAMA_HOST` のURL正規化ロジックに対する単体テストです。 |
+| `main.go` | アプリケーション本体 | CLI引数の解析、設定ファイル読み込み、Ollama APIとの通信、最適ツール判定（Step 1）、ローカルの `--help` 情報取得（Step 2）、ストリーミング生成出力（Step 3）など、ツールの全メインロジックが実装されています。 |
+| `tools.template.json` | ツール設定テンプレート | ユーザー設定ディレクトリに `tools.json` が存在しない場合に自動生成される初期テンプレートです。標準外CLIツール一覧（名前・説明・エイリアス）を定義します。 |
+| `main_test.go` | 単体テスト | `httptest` を利用したモックサーバーによるツール判定・ストリーミング処理のテストや、設定ファイル読み込み・環境変数 `OLLAMA_HOST` のURL正規化ロジックに対する単体テストです。 |
 | `go.mod` | モジュール定義 | モジュール名 `askcmd` とGoバージョン（`go 1.22.2`）を定義しています。外部パッケージへの依存はありません。 |
 | `.goreleaser.yaml` | リリース設定 | GoReleaser v2 のクロスコンパイル（Linux/macOS/Windows）、アーカイブ圧縮、チェックサム生成の設定です。 |
 | `.github/workflows/release.yml` | CI/CDワークフロー | `v*` タグのプッシュをトリガーに全OS向けバイナリを自動ビルド・リリース公開するGitHub Actions定義です。 |
