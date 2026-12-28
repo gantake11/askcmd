@@ -12,7 +12,7 @@ import (
 	"testing"
 )
 
-func TestStep1AndStep3WithMockOllama(t *testing.T) {
+func TestモックOllamaでのStep1からStep3の一連の動作(t *testing.T) {
 	tools, err := parseToolsConfig(defaultToolsTemplate)
 	if err != nil {
 		t.Fatalf("failed to parse default tools template: %v", err)
@@ -102,7 +102,7 @@ func TestStep1AndStep3WithMockOllama(t *testing.T) {
 	}
 }
 
-func TestStep1EmptyToolsReturnsStandard(t *testing.T) {
+func Testツール一覧が空の場合はstandardを返す(t *testing.T) {
 	tool, err := step1DetermineTool(&http.Client{}, "http://invalid.local", "test-model", "何かしたい", nil)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
@@ -112,8 +112,8 @@ func TestStep1EmptyToolsReturnsStandard(t *testing.T) {
 	}
 }
 
-func TestLoadToolsConfig(t *testing.T) {
-	t.Run("creates tools.json from template when missing", func(t *testing.T) {
+func Testツール設定ファイルの読み込み(t *testing.T) {
+	t.Run("設定ファイルが無い場合はテンプレートから新規作成する", func(t *testing.T) {
 		tmpDir := t.TempDir()
 		t.Setenv("XDG_CONFIG_HOME", tmpDir)
 
@@ -143,7 +143,7 @@ func TestLoadToolsConfig(t *testing.T) {
 		}
 	})
 
-	t.Run("reads existing user config without overwriting", func(t *testing.T) {
+	t.Run("既存の設定ファイルがある場合は上書きせず読み込む", func(t *testing.T) {
 		tmpDir := t.TempDir()
 		askcmdDir := filepath.Join(tmpDir, "askcmd")
 		if err := os.MkdirAll(askcmdDir, 0o755); err != nil {
@@ -174,7 +174,7 @@ func TestLoadToolsConfig(t *testing.T) {
 		}
 	})
 
-	t.Run("invalid JSON returns error", func(t *testing.T) {
+	t.Run("不正なJSONの場合はエラーを返す", func(t *testing.T) {
 		tmpDir := t.TempDir()
 		askcmdDir := filepath.Join(tmpDir, "askcmd")
 		if err := os.MkdirAll(askcmdDir, 0o755); err != nil {
@@ -191,14 +191,14 @@ func TestLoadToolsConfig(t *testing.T) {
 		}
 	})
 
-	t.Run("empty tool name returns error", func(t *testing.T) {
+	t.Run("ツール名が空の場合はエラーを返す", func(t *testing.T) {
 		if _, err := parseToolsConfig([]byte(`{"tools": [{"name": "  ", "description": "desc"}]}`)); err == nil {
 			t.Fatal("expected error for empty tool name, got nil")
 		}
 	})
 }
 
-func TestGetOllamaBaseURL(t *testing.T) {
+func TestOllamaベースURLの正規化(t *testing.T) {
 	orig := os.Getenv("OLLAMA_HOST")
 	defer os.Setenv("OLLAMA_HOST", orig)
 
@@ -223,103 +223,107 @@ func TestGetOllamaBaseURL(t *testing.T) {
 	}
 }
 
-func TestRunToolsCommand(t *testing.T) {
+func Testツール管理コマンド(t *testing.T) {
 	tmpDir := t.TempDir()
 	t.Setenv("XDG_CONFIG_HOME", tmpDir)
 
-	// 1. list (未作成状態からテンプレートで自動作成して表示)
-	var out bytes.Buffer
-	if err := runToolsCommand([]string{"list"}, &out); err != nil {
-		t.Fatalf("tools list failed: %v", err)
-	}
-	if !strings.Contains(out.String(), "rg") || !strings.Contains(out.String(), "[aliases: fdfind]") {
-		t.Errorf("unexpected list output:\n%s", out.String())
-	}
+	t.Run("一覧表示で未作成の設定ファイルをテンプレートから生成して表示する", func(t *testing.T) {
+		var out bytes.Buffer
+		if err := runToolsCommand([]string{"list"}, &out); err != nil {
+			t.Fatalf("tools list failed: %v", err)
+		}
+		if !strings.Contains(out.String(), "rg") || !strings.Contains(out.String(), "[aliases: fdfind]") {
+			t.Errorf("unexpected list output:\n%s", out.String())
+		}
+	})
 
-	// 2. add (通常追加 + aliases付き追加)
-	out.Reset()
-	if err := runToolsCommand([]string{"add", "yq", "YAMLデータのパース・加工", "--aliases", "yq4,yq-go"}, &out); err != nil {
-		t.Fatalf("tools add failed: %v", err)
-	}
-	if !strings.Contains(out.String(), "ツール 'yq' を追加しました。") {
-		t.Errorf("unexpected add output: %s", out.String())
-	}
+	t.Run("ツールを追加でき重複や予約語はエラーになる", func(t *testing.T) {
+		var out bytes.Buffer
+		if err := runToolsCommand([]string{"add", "yq", "YAMLデータのパース・加工", "--aliases", "yq4,yq-go"}, &out); err != nil {
+			t.Fatalf("tools add failed: %v", err)
+		}
+		if !strings.Contains(out.String(), "ツール 'yq' を追加しました。") {
+			t.Errorf("unexpected add output: %s", out.String())
+		}
 
-	tools, err := loadToolsConfig()
-	if err != nil {
-		t.Fatalf("loadToolsConfig failed: %v", err)
-	}
-	yq, ok := findTool(tools, "yq")
-	if !ok {
-		t.Fatal("expected 'yq' to be saved in config")
-	}
-	if yq.Description != "YAMLデータのパース・加工" || len(yq.Aliases) != 2 || yq.Aliases[0] != "yq4" || yq.Aliases[1] != "yq-go" {
-		t.Errorf("unexpected yq entry: %+v", yq)
-	}
+		tools, err := loadToolsConfig()
+		if err != nil {
+			t.Fatalf("loadToolsConfig failed: %v", err)
+		}
+		yq, ok := findTool(tools, "yq")
+		if !ok {
+			t.Fatal("expected 'yq' to be saved in config")
+		}
+		if yq.Description != "YAMLデータのパース・加工" || len(yq.Aliases) != 2 || yq.Aliases[0] != "yq4" || yq.Aliases[1] != "yq-go" {
+			t.Errorf("unexpected yq entry: %+v", yq)
+		}
 
-	// 重複追加はエラー
-	if err := runToolsCommand([]string{"add", "yq", "重複"}, &out); err == nil {
-		t.Fatal("expected duplicate add error, got nil")
-	}
-	// 予約語 standard の追加はエラー
-	if err := runToolsCommand([]string{"add", "standard", "予約語"}, &out); err == nil {
-		t.Fatal("expected reserved name error, got nil")
-	}
+		// 重複追加はエラー
+		if err := runToolsCommand([]string{"add", "yq", "重複"}, &out); err == nil {
+			t.Fatal("expected duplicate add error, got nil")
+		}
+		// 予約語 standard の追加はエラー
+		if err := runToolsCommand([]string{"add", "standard", "予約語"}, &out); err == nil {
+			t.Fatal("expected reserved name error, got nil")
+		}
+	})
 
-	// 3. edit (説明・エイリアス・名前の変更)
-	out.Reset()
-	if err := runToolsCommand([]string{"edit", "yq", "--description", "YAML/JSONプロセッサ", "--aliases", ""}, &out); err != nil {
-		t.Fatalf("tools edit failed: %v", err)
-	}
-	tools, err = loadToolsConfig()
-	if err != nil {
-		t.Fatalf("loadToolsConfig failed: %v", err)
-	}
-	yq, ok = findTool(tools, "yq")
-	if !ok || yq.Description != "YAML/JSONプロセッサ" || len(yq.Aliases) != 0 {
-		t.Errorf("unexpected yq after edit: %+v", yq)
-	}
+	t.Run("登録済みツールの説明・エイリアス・名前を編集できる", func(t *testing.T) {
+		var out bytes.Buffer
+		if err := runToolsCommand([]string{"edit", "yq", "--description", "YAML/JSONプロセッサ", "--aliases", ""}, &out); err != nil {
+			t.Fatalf("tools edit failed: %v", err)
+		}
+		tools, err := loadToolsConfig()
+		if err != nil {
+			t.Fatalf("loadToolsConfig failed: %v", err)
+		}
+		yq, ok := findTool(tools, "yq")
+		if !ok || yq.Description != "YAML/JSONプロセッサ" || len(yq.Aliases) != 0 {
+			t.Errorf("unexpected yq after edit: %+v", yq)
+		}
 
-	// 位置引数での説明変更 + リネーム
-	out.Reset()
-	if err := runToolsCommand([]string{"edit", "yq", "リネーム後の説明", "--name", "yq-cli"}, &out); err != nil {
-		t.Fatalf("tools edit rename failed: %v", err)
-	}
-	tools, err = loadToolsConfig()
-	if err != nil {
-		t.Fatalf("loadToolsConfig failed: %v", err)
-	}
-	if _, exists := findTool(tools, "yq"); exists {
-		t.Fatal("expected old name 'yq' to be removed after rename")
-	}
-	yqRenamed, ok := findTool(tools, "yq-cli")
-	if !ok || yqRenamed.Description != "リネーム後の説明" {
-		t.Errorf("unexpected renamed tool: %+v", yqRenamed)
-	}
+		// 位置引数での説明変更 + リネーム
+		out.Reset()
+		if err := runToolsCommand([]string{"edit", "yq", "リネーム後の説明", "--name", "yq-cli"}, &out); err != nil {
+			t.Fatalf("tools edit rename failed: %v", err)
+		}
+		tools, err = loadToolsConfig()
+		if err != nil {
+			t.Fatalf("loadToolsConfig failed: %v", err)
+		}
+		if _, exists := findTool(tools, "yq"); exists {
+			t.Fatal("expected old name 'yq' to be removed after rename")
+		}
+		yqRenamed, ok := findTool(tools, "yq-cli")
+		if !ok || yqRenamed.Description != "リネーム後の説明" {
+			t.Errorf("unexpected renamed tool: %+v", yqRenamed)
+		}
 
-	// 変更内容未指定はエラー
-	if err := runToolsCommand([]string{"edit", "yq-cli"}, &out); err == nil {
-		t.Fatal("expected error when no edit options provided, got nil")
-	}
+		// 変更内容未指定はエラー
+		if err := runToolsCommand([]string{"edit", "yq-cli"}, &out); err == nil {
+			t.Fatal("expected error when no edit options provided, got nil")
+		}
+	})
 
-	// 4. remove
-	out.Reset()
-	if err := runToolsCommand([]string{"remove", "yq-cli"}, &out); err != nil {
-		t.Fatalf("tools remove failed: %v", err)
-	}
-	if !strings.Contains(out.String(), "ツール 'yq-cli' を削除しました。") {
-		t.Errorf("unexpected remove output: %s", out.String())
-	}
-	tools, err = loadToolsConfig()
-	if err != nil {
-		t.Fatalf("loadToolsConfig failed: %v", err)
-	}
-	if _, exists := findTool(tools, "yq-cli"); exists {
-		t.Fatal("expected 'yq-cli' to be deleted from config")
-	}
+	t.Run("登録済みツールを削除でき存在しないツールはエラーになる", func(t *testing.T) {
+		var out bytes.Buffer
+		if err := runToolsCommand([]string{"remove", "yq-cli"}, &out); err != nil {
+			t.Fatalf("tools remove failed: %v", err)
+		}
+		if !strings.Contains(out.String(), "ツール 'yq-cli' を削除しました。") {
+			t.Errorf("unexpected remove output: %s", out.String())
+		}
+		tools, err := loadToolsConfig()
+		if err != nil {
+			t.Fatalf("loadToolsConfig failed: %v", err)
+		}
+		if _, exists := findTool(tools, "yq-cli"); exists {
+			t.Fatal("expected 'yq-cli' to be deleted from config")
+		}
 
-	// 存在しないツールの削除はエラー
-	if err := runToolsCommand([]string{"remove", "not-found"}, &out); err == nil {
-		t.Fatal("expected error when removing nonexistent tool, got nil")
-	}
+		// 存在しないツールの削除はエラー
+		if err := runToolsCommand([]string{"remove", "not-found"}, &out); err == nil {
+			t.Fatal("expected error when removing nonexistent tool, got nil")
+		}
+	})
 }
